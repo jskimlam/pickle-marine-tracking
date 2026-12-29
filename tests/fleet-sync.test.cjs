@@ -103,7 +103,7 @@ test('custom vessels and current selection survive server updates and added vess
   const app = setup({ stored: [vessel(), custom], selected: custom.id });
   await app.click();
   assert.deepEqual(app.state().currentVessel, custom);
-  assert.equal(app.state().fleetData.length, 2);
+  assert.equal(app.state().fleetData.length, data.length + 2);
   assert.equal(app.renders(), 1);
 });
 
@@ -117,7 +117,9 @@ test('selection follows a matching IMO when server changes the vessel ID', async
 
 test('server record replaces old DR state when no new base fix is supplied', async () => {
   const saved = { ...vessel(), baseFix: { time: '2026-11-01T00:00:00Z', lat: 30, lon: 120 }, drActive: true, computedEta: 'old ETA' };
-  const app = setup({ stored: [saved], fetch: async () => response([vessel()]) });
+  const remote = vessel();
+  delete remote.baseFix;
+  const app = setup({ stored: [saved], fetch: async () => response([remote]) });
   await app.click();
   assert.equal(app.state().currentVessel.baseFix, undefined);
   assert.equal(app.state().currentVessel.drActive, undefined);
@@ -150,7 +152,7 @@ for (const [name, fetch] of [
 }
 
 test('empty fleet.json is a valid empty state, not a failure', async () => {
-  const app = setup({ fetch: async () => response([]) });
+  const app = setup({ defaultFleet: [], fetch: async () => response([]) });
   await app.click();
   app.finishTimers();
   assert.deepEqual(app.state(), { fleetData: [], currentVessel: null });
@@ -166,6 +168,12 @@ test('empty server fleet keeps vessels the user added locally', async () => {
   assert.deepEqual(app.state().fleetData, [custom]);
   assert.equal(app.state().currentVessel.id, custom.id);
   assert.match(app.status.textContent, /동기화 완료/);
+});
+
+test('embedded defaultFleet matches fleet.json exactly', () => {
+  const context = vm.createContext({});
+  vm.runInContext(script.slice(script.indexOf('const defaultFleet'), script.indexOf('// 육지를 피하는')), context);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(defaultFleet)', context)), data);
 });
 
 test('fresh install with an empty default fleet starts empty instead of crashing', () => {
